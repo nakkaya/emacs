@@ -1023,13 +1023,129 @@ Will bounce between matching parens just like % in vi
   :ensure t
   :defer t)
 
+(defun na-markdown-skip-hidden-markup ()
+  "Keep point out of hidden `display \"\"' heading markup at bol.
+Works around jrblevin/markdown-mode#815: with `markdown-hide-markup',
+moving backward onto a heading's start puts point on the previous line."
+  (when (and (bolp) (equal (get-text-property (point) 'display) ""))
+    (goto-char (next-single-property-change
+                (point) 'display nil (line-end-position)))))
+
+(defun na-markdown-table-fontify (&rest _)
+  "Fontify the table at point, so its hidden markup and code are known."
+  (font-lock-ensure (markdown-table-begin) (markdown-table-end)))
+
+;; Tables stay aligned by raw width in the file, so they look right
+;; anywhere; overlays on the cell padding line them up in Emacs when
+;; `markdown-hide-markup' hides ** and backticks.
+(defun na-markdown-drawn-width (beg end)
+  "Columns the text BEG..END takes on screen."
+  (let ((w 0))
+    (while (< beg end)
+      (let ((next (min (next-single-char-property-change beg 'invisible nil end)
+                       (next-single-char-property-change beg 'display nil end)))
+            (disp (get-char-property beg 'display)))
+        (cond ((invisible-p beg))
+              ((stringp disp) (setq w (+ w (string-width disp))))
+              (t (setq w (+ w (string-width (buffer-substring-no-properties beg next))))))
+        (setq beg next)))
+    w))
+
+(defun na-markdown-table-row-cells ()
+  "Cells of the table row at point as (BEG CONTENT-BEG CONTENT-END END)."
+  (let (pipes)
+    (save-excursion
+      (forward-line 0)
+      (while (re-search-forward "|" (line-end-position) t)
+        (let ((p (match-beginning 0)))
+          (unless (or (eq (char-before p) ?\\)
+                      (markdown--face-p p '(markdown-inline-code-face)))
+            (push p pipes))))
+      (cl-loop for (a b) on (nreverse pipes) while b
+               collect (progn (goto-char (1+ a))
+                              (skip-chars-forward " \t" b)
+                              (let ((cs (point)))
+                                (goto-char b)
+                                (skip-chars-backward " \t" cs)
+                                (list (1+ a) cs (point) b)))))))
+
+(defun na-markdown-table-display (&rest _)
+  "Draw the table at point aligned by visible width, using overlays."
+  (let ((beg (markdown-table-begin))
+        (end (markdown-table-end))
+        rows fmts widths)
+    (remove-overlays beg end 'na-markdown-table t)
+    (when (invisible-p 'markdown-markup)
+      (font-lock-ensure beg end)
+      (save-excursion
+        (goto-char beg)
+        (while (< (point) end)
+          (let ((cells (na-markdown-table-row-cells)))
+            (if (markdown--is-delimiter-row
+                 (buffer-substring (line-beginning-position) (line-end-position)))
+                (setq fmts (mapcar (lambda (c)
+                                     (let ((s (buffer-substring-no-properties (nth 1 c) (nth 2 c))))
+                                       (cons (string-prefix-p ":" s) (string-suffix-p ":" s))))
+                                   cells)
+                      rows (cons (cons 'delimiter cells) rows))
+              (push cells rows)
+              (cl-loop for c in cells for i from 0
+                       do (let ((w (max 1 (na-markdown-drawn-width (nth 1 c) (nth 2 c)))))
+                            (if (nth i widths)
+                                (setf (nth i widths) (max w (nth i widths)))
+                              (setq widths (append widths (list w))))))))
+          (forward-line 1)))
+      (cl-flet ((show (b e display)
+                  (when (< b e)
+                    (let ((ov (make-overlay b e nil t)))
+                      (overlay-put ov 'na-markdown-table t)
+                      (overlay-put ov 'evaporate t)
+                      (overlay-put ov 'display display)))))
+        ;; Padding before each | uses :align-to its column, so the |s
+        ;; line up even where glyphs (emoji, CJK, raised text) are drawn
+        ;; wider or narrower than their columns in a GUI frame.
+        (dolist (row rows)
+          (let* ((delimiter (eq (car row) 'delimiter))
+                 (cells (if delimiter (cdr row) row))
+                 (x (save-excursion (goto-char (caar cells)) (1- (current-column)))))
+            (cl-loop for (a cs ce b) in cells for w in widths for i from 0
+                     do (let* ((fmt (nth i fmts))
+                               (extra (- w (na-markdown-drawn-width cs ce)))
+                               (left (cond ((and (car fmt) (cdr fmt)) (/ extra 2))
+                                           ((cdr fmt) extra)
+                                           (t 0))))
+                          (setq x (+ x w 3))
+                          (cond (delimiter
+                                 (show a b (concat (if (car fmt) ":" "-") (make-string w ?-)
+                                                   (if (cdr fmt) ":" "-"))))
+                                ((= cs ce) (show a b `(space :align-to ,x)))
+                                (t (show a cs `(space :width ,(1+ left)))
+                                   (show ce b `(space :align-to ,x))))))))))))
+
+(defun na-markdown-tables-display (&rest _)
+  "Draw every table in the buffer aligned by visible width."
+  (save-excursion
+    (goto-char (point-min))
+    (while (re-search-forward markdown-table-line-regexp nil t)
+      (na-markdown-table-display)
+      (goto-char (markdown-table-end)))))
+
 (use-package markdown-mode
   :ensure t
   :defer t
-  :hook (markdown-mode . (lambda () (setq truncate-lines t)))
+  :hook (markdown-mode . (lambda ()
+                           (setq truncate-lines t)
+                           (add-hook 'post-command-hook
+                                     #'na-markdown-skip-hidden-markup nil t)
+                           (na-markdown-tables-display)))
   :custom
   (markdown-hide-urls t)
-  (markdown-hide-markup t))
+  (markdown-hide-markup t)
+  (markdown-fontify-code-blocks-natively t)
+  :config
+  (advice-add 'markdown-table-align :before #'na-markdown-table-fontify)
+  (advice-add 'markdown-table-align :after #'na-markdown-table-display)
+  (advice-add 'markdown-toggle-markup-hiding :after #'na-markdown-tables-display))
 
 (use-package jsonnet-mode
   :ensure t
