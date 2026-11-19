@@ -1130,6 +1130,46 @@ moving backward onto a heading's start puts point on the previous line."
       (na-markdown-table-display)
       (goto-char (markdown-table-end)))))
 
+(defvar-local na-outline--folds nil
+  "Folded headings saved before a revert, as (HEADING N STATE).")
+
+(defun na-outline--heading-key (seen)
+  "Return (HEADING N) for the heading at point, N counting duplicates."
+  (let ((h (buffer-substring-no-properties (line-beginning-position) (line-end-position))))
+    (list h (cl-incf (gethash h seen 0)))))
+
+(defun na-outline-save-folds ()
+  "Remember which headings are folded, for `na-outline-restore-folds'.
+A revert replaces the changed span of text, which collapses the fold
+overlays inside it, so folds would open partway."
+  (let ((seen (make-hash-table :test #'equal)) folds)
+    (outline-map-region
+     (lambda ()
+       (let ((key (na-outline--heading-key seen))
+             (eol (line-end-position)))
+         (when (and (not (outline-invisible-p (line-beginning-position)))
+                    (outline-invisible-p eol))
+           (let ((end (save-excursion (outline-end-of-subtree) (point))))
+             (push (append key (list (if (>= (next-single-char-property-change eol 'invisible nil end) end)
+                                         'subtree
+                                       'entry)))
+                   folds)))))
+     (point-min) (point-max))
+    (setq na-outline--folds folds)))
+
+(defun na-outline-restore-folds ()
+  "Fold the headings saved by `na-outline-save-folds' again."
+  (when na-outline--folds
+    (outline-show-all)
+    (let ((seen (make-hash-table :test #'equal)))
+      (outline-map-region
+       (lambda ()
+         (pcase (let ((key (na-outline--heading-key seen)))
+                  (nth 2 (seq-find (lambda (f) (equal (take 2 f) key)) na-outline--folds)))
+           ('subtree (outline-hide-subtree))
+           ('entry (outline-hide-entry))))
+       (point-min) (point-max)))))
+
 (use-package markdown-mode
   :ensure t
   :defer t
@@ -1137,6 +1177,9 @@ moving backward onto a heading's start puts point on the previous line."
                            (setq truncate-lines t)
                            (add-hook 'post-command-hook
                                      #'na-markdown-skip-hidden-markup nil t)
+                           (add-hook 'before-revert-hook #'na-outline-save-folds nil t)
+                           (add-hook 'after-revert-hook #'na-outline-restore-folds nil t)
+                           (add-hook 'after-revert-hook #'na-markdown-tables-display nil t)
                            (na-markdown-tables-display)))
   :custom
   (markdown-hide-urls t)
