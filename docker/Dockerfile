@@ -19,6 +19,12 @@ RUN echo '#!/bin/bash' >> /usr/local/bin/cleanup_apt_cache && \
     apt-get clean;' >> /usr/local/bin/cleanup_apt_cache && \
     chmod +x /usr/local/bin/cleanup_apt_cache
 
+# Keep xpra at the base image's version. xpra.org packages can be
+# upgraded one by one into a broken mix (xpra-x11 7.0 with xpra 6.4.4),
+# and the base image patches xpra-html5. Released at the end.
+#
+RUN apt-mark hold $(dpkg-query -W -f='${db:Status-Status} ${Package}\n' 'xpra*' | awk '$1=="installed" {print $2}')
+
 # Install Packages
 #
 RUN apt-get update && \
@@ -34,7 +40,7 @@ RUN apt-get update && \
     libpq-dev postgresql-client python3-psycopg2 \
     fuse nfs-common jsonnet \
     offlineimap dovecot-imapd dnsutils nano iproute2 \
-    meshlab rlwrap netcat less jq dcm2niix \
+    meshlab rlwrap netcat-openbsd less jq dcm2niix \
     python3-dev python3-venv python3-wheel \
     # Backup & Storage
     rsync rclone git git-lfs git-annex git-annex-remote-rclone \
@@ -56,7 +62,7 @@ RUN apt-get update && \
     # Vterm
     cmake libvterm-dev \
     # for cv2
-    libgl1 libglib2.0-0 \
+    libgl1 libglib2.0-0t64 \
     # Jupyter
     jupyter jupyter-notebook \
     # emacs-jupyter
@@ -415,5 +421,7 @@ COPY resources/conf/supervisord/tailscale.conf /etc/supervisor/conf.d/
 RUN mkdir -p /home/$USER/.local/share/ && \
     chown -R $USER:$USER /home/$USER && \
     chown -R $USER:$USER /storage
+
+RUN apt-mark unhold $(dpkg-query -W -f='${db:Status-Status} ${Package}\n' 'xpra*' | awk '$1=="installed" {print $2}')
 
 USER $USER
