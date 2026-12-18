@@ -375,11 +375,11 @@ RUN ARCH="$(dpkg --print-architecture)"; \
     /opt/pgadmin/bin/python -m pip install pgadmin4 --no-cache-dir && \
     find /opt/pgadmin -type d -name __pycache__ -exec rm -rf {} + && \
     find /opt/pgadmin -type d -name tests -exec rm -rf {} + && \
-    sed -i -e "s/^DEFAULT_SERVER =.*/DEFAULT_SERVER=\'0\.0\.0\.0\'/g" /opt/pgadmin/lib/python3.10/site-packages/pgadmin4/config.py && \
-    sed -i 's/DEFAULT_SERVER_PORT = 5050/DEFAULT_SERVER_PORT = 49162/' /opt/pgadmin/lib/python3.10/site-packages/pgadmin4/config.py && \
-    sed -i 's/SERVER_MODE = True/SERVER_MODE = False/' /opt/pgadmin/lib/python3.10/site-packages/pgadmin4/config.py && \
-    sed -i 's/ENHANCED_COOKIE_PROTECTION = True/ENHANCED_COOKIE_PROTECTION = False/' /opt/pgadmin/lib/python3.10/site-packages/pgadmin4/config.py && \
-    sed -i 's/MASTER_PASSWORD_REQUIRED = True/MASTER_PASSWORD_REQUIRED = False/' /opt/pgadmin/lib/python3.10/site-packages/pgadmin4/config.py && \
+    sed -i -e "s/^DEFAULT_SERVER =.*/DEFAULT_SERVER=\'0\.0\.0\.0\'/g" /opt/pgadmin/lib/python3.*/site-packages/pgadmin4/config.py && \
+    sed -i 's/DEFAULT_SERVER_PORT = 5050/DEFAULT_SERVER_PORT = 49162/' /opt/pgadmin/lib/python3.*/site-packages/pgadmin4/config.py && \
+    sed -i 's/SERVER_MODE = True/SERVER_MODE = False/' /opt/pgadmin/lib/python3.*/site-packages/pgadmin4/config.py && \
+    sed -i 's/ENHANCED_COOKIE_PROTECTION = True/ENHANCED_COOKIE_PROTECTION = False/' /opt/pgadmin/lib/python3.*/site-packages/pgadmin4/config.py && \
+    sed -i 's/MASTER_PASSWORD_REQUIRED = True/MASTER_PASSWORD_REQUIRED = False/' /opt/pgadmin/lib/python3.*/site-packages/pgadmin4/config.py && \
     mkdir -p /etc/pgadmin && \
     echo "DATA_DIR = '/home/${USER}/.pgadmin/'" >> /etc/pgadmin/config_system.py && \
     mkdir -p /home/$USER/.pgadmin && \
