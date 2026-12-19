@@ -2131,7 +2131,7 @@ permissions\" toggle is on, and applies its per-harness environment
 ;; (load-file "../openclaw.el/openclaw.el")
 
 (use-package openclaw
-  :vc (:url "git@github.com:nakkaya/openclaw.el.git" :rev :newest)
+  :vc (:url "https://github.com/nakkaya/openclaw.el" :rev :newest)
   :custom
   (openclaw-scopes '("operator.read" "operator.write" "operator.admin"))
   :init
