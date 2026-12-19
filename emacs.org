@@ -375,7 +375,6 @@ to ensure it autosaves the latests version back.
 			  (mode . sql-mode)
                           (mode . terraform-mode)
                           (mode . dockerfile-mode)
-                          (mode . docker-compose-mode)
 			  (mode . markdown-mode)
 			  (mode . jsonnet-mode)
 			  (mode . js-json-mode)
@@ -392,6 +391,9 @@ to ensure it autosaves the latests version back.
 	       ("LLM" (or  (name . "^\\*claudemacs.*")
 			   (name . "^Claude Agent.*")
 			   (name . "^acp-client-stderr.*")))
+               ("OpenClaw" (or (mode . openclaw-chat-mode)
+                               (mode . openclaw-home-mode)
+                               (mode . openclaw-sessions-mode)))
                ("Terminal" (or (mode . term-mode)
 			       (mode . ghostel-mode)
 			       (mode . eat-mode)
@@ -1010,10 +1012,6 @@ Will bounce between matching parens just like % in vi
   :demand t
   :config
   (add-to-list 'auto-mode-alist '("Dockerfile\\'" . dockerfile-mode)))
-
-(use-package docker-compose-mode
-  :ensure t
-  :demand t)
  #+END_SRC
 
 ** Languages
@@ -2496,6 +2494,7 @@ Reuse the window to the right or left if there is one, otherwise split."
        buffer (append alist '((direction . right)))))))
 
 (use-package forge
+  :ensure t
   :after magit
   :custom (magit-display-buffer-function #'my/magit-display-buffer)
   :config
@@ -3023,6 +3022,7 @@ sends a proper, mode-aware escape instead."
   (set-face-attribute 'markdown-table-face nil :background 'unspecified)
   (set-face-attribute 'markdown-inline-code-face nil :background 'unspecified)
   (set-face-attribute 'markdown-pre-face nil :background 'unspecified)
+  (require 'hl-line)
   (set-face-attribute 'hl-line nil :background "#252535")
   (set-face-attribute 'highlight nil :background "#3a3a3a" :foreground nil)
   (set-face-attribute 'org-agenda-current-time nil :foreground "#5f87af"))
