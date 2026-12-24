@@ -476,6 +476,16 @@ to ensure it autosaves the latests version back.
   (persp-frame-switch persp-nil-name)
   (delete-frame))
 
+(defun na-reset-client-frame ()
+  "Start every new emacsclient frame in the nil perspective on *scratch*.
+persp-mode replaces `initial-buffer-choice' with a lambda returning its
+global `persp-special-last-buffer', so a new frame could open on a
+buffer from another perspective.  This hook runs after that."
+  (persp-frame-switch persp-nil-name)
+  (switch-to-buffer "*scratch*"))
+
+(add-hook 'server-after-make-frame-hook #'na-reset-client-frame)
+
 (use-package persp-mode
   :ensure t
   :demand t
